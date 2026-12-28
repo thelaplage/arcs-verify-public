@@ -12,6 +12,7 @@ from typing import Any
 
 WORKFLOW_SCHEMAS = frozenset({"dagr.amnesiac.governed_memory_demo.v0.1"})
 PROFILE_DEFAULT = "srs.mcp.sdk_enforcement.v0.1"
+SHARED_IDENTITY_FIELDS = ("logical_call_id", "boundary_id", "runtime_instance_id", "subject_ref")
 
 
 @dataclass(slots=True)
@@ -229,15 +230,16 @@ def verify_receipt_set(workflow_path: Path) -> ReceiptSetReport:
         # ``requested_tool_name`` belongs to the admission receipt. Outcome
         # receipts link back through ``admission_receipt_ref`` and preserve the
         # neutral ``logical_call_id``; they do not repeat the requested tool.
-        if receipt.get("logical_call_id") != admission.get("logical_call_id"):
+        # The other three are the fields section 5 of the SRS MCP enforcement
+        # profile says the two receipts MUST also share.
+        for field_name in SHARED_IDENTITY_FIELDS:
+            if receipt.get(field_name) == admission.get(field_name):
+                continue
             report.receipt_linkage_valid = False
             _finding(
                 report,
                 "admission_outcome_linkage_mismatch",
-                (
-                    "logical_call_id differs for outcome "
-                    f"{receipt.get('receipt_id')!r}"
-                ),
+                f"{field_name} differs for outcome {receipt.get('receipt_id')!r}",
             )
 
     return report
